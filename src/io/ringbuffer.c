@@ -7,11 +7,14 @@
 
 uint8_t ring_buffer_read(struct ring_buffer *buffer)
 {
-    uint8_t value = buffer->data[buffer->read_pos];
-
-    /* Underflow */
-    if (buffer->read_pos == buffer->write_pos)
+    /* Underflow: don't move past the write position, or the buffer would
+       appear to be full of stale data */
+    if (buffer->read_pos == buffer->write_pos) {
         error_set(ERROR_RINGBUF_READ_UFLOW);
+        return 0;
+    }
+
+    uint8_t value = buffer->data[buffer->read_pos];
 
     if (++buffer->read_pos == SIZE)
         buffer->read_pos = 0;
@@ -21,14 +24,19 @@ uint8_t ring_buffer_read(struct ring_buffer *buffer)
 
 void ring_buffer_write(struct ring_buffer *buffer, uint8_t value)
 {
-    buffer->data[buffer->write_pos] = value;
+    uint8_t next = buffer->write_pos + 1;
+    if (next == SIZE)
+        next = 0;
 
-    if (++buffer->write_pos == SIZE)
-        buffer->write_pos = 0;
-
-    /* Overflow */
-    if (buffer->write_pos == buffer->read_pos)
+    /* Overflow: drop the new byte. Advancing would make write_pos equal
+       read_pos, which reads as an empty buffer and loses everything. */
+    if (next == buffer->read_pos) {
         error_set(ERROR_RINGBUF_WRITE_OFLOW);
+        return;
+    }
+
+    buffer->data[buffer->write_pos] = value;
+    buffer->write_pos = next;
 }
 
 uint8_t ring_buffer_bytes_remaining(const struct ring_buffer *buffer)

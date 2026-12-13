@@ -41,6 +41,7 @@
 #include "assigner/assigner.h"
 
 #include <stdbool.h>
+#include <util/atomic.h>
 
 #define BLINK_CNT 30
 
@@ -69,6 +70,9 @@ static void show_startup_errors(void);
 static void silence_channels(void);
 static void show_transfer(void);
 static void error_handler(void);
+
+static volatile uint8_t error_mask;
+static volatile uint8_t error_pending;
 
 struct mode_data modes[] = {
     [MODE_PAGE1] = {.button = BTN_PAGE1,
@@ -147,6 +151,14 @@ void ui_handler(void)
   the corresponding function.
 */
 {
+    // Show errors raised since the last call. Only push the error mode once,
+    // repeated pushes would overflow the 3-entry mode stack and hang.
+    if (error_pending) {
+        error_pending = 0;
+        if (mode != MODE_ERROR)
+            ui_push_mode(MODE_ERROR);
+    }
+
     if (mode <= MODE_SETTINGS) {
         button_led_on(BTN_PAGE1 + mode);
         for (enum mode m = MODE_PAGE1; m <= MODE_SETTINGS; m++) {
@@ -416,12 +428,16 @@ static void show_transfer(void)
     }
 }
 
-static uint8_t error_mask;
-
 void error_set(uint8_t error_bit)
+/*
+  May be called from interrupt context (MIDI receive), so only record the
+  error here. ui_handler switches to the error display from the main loop.
+*/
 {
-    error_mask |= error_bit;
-    ui_push_mode(MODE_ERROR);
+    ATOMIC_BLOCK(ATOMIC_RESTORESTATE) {
+        error_mask |= error_bit;
+        error_pending = 1;
+    }
 }
 
 static void error_handler(void)
