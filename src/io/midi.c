@@ -100,20 +100,51 @@ void midi_io_write_byte(uint8_t value)
     ring_buffer_write(&output_buffer, value);
 }
 
+/* Last channel message status byte, for MIDI running status: senders may
+   omit the status byte when it repeats (common for note on/off streams). */
+static uint8_t running_status;
+
 uint8_t midi_io_buffer_nonempty(void)
 {
     uint8_t remaining = ring_buffer_bytes_remaining(&input_buffer);
-    return ((remaining >= 1) && (remaining > message_length(get_command(ring_buffer_peek(&input_buffer)))));
+    if (remaining == 0)
+        return 0;
+
+    uint8_t first = ring_buffer_peek(&input_buffer);
+    if (is_status_byte(first))
+        return remaining > message_length(get_command(first));
+
+    // Data byte: a running status message needs only its data bytes
+    if (running_status)
+        return remaining >= message_length(get_command(running_status));
+
+    // Stray data byte; let midi_io_read_message discard it
+    return 1;
 }
 
 /* Gets the next message from the buffer and puts the data in a struct object */
 uint8_t midi_io_read_message(struct midi_message *msg)
 {
-    uint8_t status;
-    // If for some reason the read position doesn't point to the first byte of a message,
-    // skip to the next one.
-    if (!((status = ring_buffer_read(&input_buffer)) & 0x80))
+    uint8_t status = ring_buffer_peek(&input_buffer);
+
+    if (is_status_byte(status)) {
+        ring_buffer_read(&input_buffer);
+
+        if (status < 0xF0)
+            running_status = status;     // channel message
+        else if (status < 0xF8)
+            running_status = 0;          // system common cancels running status
+        // system real-time (0xF8-0xFF) leaves running status unchanged
+    }
+    else if (running_status) {
+        // Data byte without status: reuse the previous status
+        status = running_status;
+    }
+    else {
+        // Stray data byte with no status to apply it to; skip it
+        ring_buffer_read(&input_buffer);
         return 0;
+    }
 
     msg->command = get_command(status);
 
