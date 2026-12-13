@@ -100,6 +100,25 @@ uint8_t sample_read_byte(struct sample *sample)
     return value;
 }
 
+void sample_skip(struct sample *sample, uint16_t count)
+/*
+  Advances the read position by count bytes without reading them. Cheaper
+  than calling sample_read_byte repeatedly, since only the address latches
+  need to be updated. The caller must make sure the sample end isn't passed.
+*/
+{
+    uint16_t pos = sample->current_position + count;
+    while (pos >= BLOCK_SIZE) {
+        pos -= BLOCK_SIZE;
+        sample->current_block = get_next_block(next_block_index(sample->current_block));
+    }
+    sample->current_position = pos;
+    sample->bytes_done += count;
+
+    memory_set_address(&sample->mem_ctx,
+                       BLOCK_START + (uint32_t)sample->current_block * BLOCK_SIZE + pos);
+}
+
 void sample_new(struct sample *sample, uint8_t index)
 {
     if (index_occupied(index))

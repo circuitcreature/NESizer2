@@ -257,6 +257,13 @@ void dmc_update_sample_raw(void)
     if (advance == 0)
         return;
 
+    // When playing faster than the native rate, jump over the bytes that
+    // would be discarded instead of reading each one from SRAM.
+    if (advance > 1 && dmc.sample.bytes_done + advance <= dmc.sample.size) {
+        sample_skip(&dmc.sample, advance - 1);
+        advance = 1;
+    }
+
     while (advance--) {
         dmc.data = sample_read_byte(&dmc.sample);
 
@@ -270,7 +277,13 @@ void dmc_update_sample_raw(void)
         }
     }
 
-    io_register_write(DMC_RAW, dmc.data);
+    // Each register write stalls for a full 6502 sync with interrupts
+    // disabled, so skip it when the output level hasn't changed.
+    static uint8_t last_written;
+    if (dmc.data != last_written) {
+        io_register_write(DMC_RAW, dmc.data);
+        last_written = dmc.data;
+    }
 }
 
 void dmc_update_sample(void)
