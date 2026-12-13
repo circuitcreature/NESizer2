@@ -1,0 +1,9 @@
+# clangd config for the AVR (PlatformIO) toolchain.
+# Strip gcc-only flags that clang does not understand.
+CompileFlags:
+  Remove:
+    - -fno-fat-lto-objects
+    - -flto
+Diagnostics:
+  # Unused include warnings are noisy with the AVR headers
+  UnusedIncludes: None

@@ -1,0 +1,19 @@
+// Zed project settings for NESizer2 (PlatformIO / AVR)
+{
+  "lsp": {
+    "clangd": {
+      "binary": {
+        "path": "/usr/bin/clangd",
+        "arguments": [
+          // Let clangd ask avr-gcc for its built-in include paths (avr/io.h etc.)
+          "--query-driver=/Users/*/.platformio/packages/toolchain-atmelavr/bin/avr-*",
+          "--background-index",
+          "--header-insertion=never"
+        ]
+      }
+    }
+  },
+  "file_types": {
+    "C": ["h"]
+  }
+}
