@@ -1,6 +1,9 @@
 .vscode
-samples
+./softserial_debug_tools/SendOnlySoftwareSerial
 ESP32_serial_debug_monitor
 
 # sysex generator tools: msvc compiler output
 .build
+
+# sample generation and upload testing
+samples
