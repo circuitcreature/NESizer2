@@ -31,14 +31,14 @@
 
 #define MAX_POLY 8
 
-static int active_notes[16] = { 0 };  // keep track of notes held in each midi channel
+static uint8_t active_notes[16] = { 0 };  // keep track of notes held in each midi channel
 static uint8_t note_buffer[16][MAX_POLY];
 
 void clear_note_buffer()
 {
-    for (int c = 0; c < 16; ++c) {
+    for (uint8_t c = 0; c < 16; ++c) {
         active_notes[c] = 0;
-        for (int n = 0; n < MAX_POLY; ++n) {
+        for (uint8_t n = 0; n < MAX_POLY; ++n) {
             note_buffer[c][n] = 255;
         }
     }
@@ -59,7 +59,7 @@ void note_stack_push(uint8_t channel, uint8_t note)
     }
 
     if (active_notes[c] < MAX_POLY) {
-        for (int n = 0; n < active_notes[c]; ++n) {
+        for (uint8_t n = 0; n < active_notes[c]; ++n) {
             if (note_buffer[c][n] == note) {
                 assigner_notify_note_on(channel, note);
                 return;  // if note is already in the buffer, retrigger but don't change the buffer
@@ -87,8 +87,8 @@ void note_stack_pop(uint8_t channel, uint8_t note)
             return;
     }
 
-    int note_off_match = 0;
-    for (int n = 0; n < active_notes[c]; ++n) {  // check buffer to see if note is active
+    uint8_t note_off_match = 0;
+    for (uint8_t n = 0; n < active_notes[c]; ++n) {  // check buffer to see if note is active
         if (note_buffer[c][n] == note) {
             note_off_match = 1;
             if (n < (active_notes[c]-1)) {  // if note is removed from buffer, shift remaining notes down to prevent empty slots
