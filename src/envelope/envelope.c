@@ -55,29 +55,38 @@ void envelope_update(struct envelope* env)
     env->state = DECAY;
     env->value = 15;
   }
-  if (env->state == DECAY && env->decay == 0) {
+  if (env->state == DECAY && (env->decay == 0 || env->sustain >= 15)) {
     env->state = SUSTAIN;
     env->value = env->sustain;
   }
 
-  if (env->state == SUSTAIN) 
+  if (env->state == RELEASE && env->release == 0) {
+    env->value = 0;
+    env->state = OFF;
+  }
+
+  if (env->state == SUSTAIN || env->state == OFF)
     return;
 
-  if (env->state == RELEASE && env->release == 0) 
-    env->value = 0;
+  /* How long to count for each step to get the desired envelope time.
+     Decay and release are scaled by the number of steps, so their total
+     time doesn't depend on the sustain level. This needs 16 bits: e.g.
+     release 99 at sustain 1 is 2970, which used to wrap around in 8 bits
+     and give a shorter release than lower settings. */
+  uint16_t duration = 0;
 
-  uint8_t duration = 0;
-
-  // Find out how long to count each step for to get desired envelope time:
   switch (env->state) {
   case ATTACK:
-    duration = 2*env->attack;
+    duration = 2 * env->attack;
     break;
   case DECAY:
-    duration = 2*(15 * env->decay) / (15 - env->sustain);
+    // sustain == 15 is handled above (no decay steps)
+    duration = (uint16_t)(2 * 15 * env->decay) / (15 - env->sustain);
     break;
   case RELEASE:
-    duration = 2*(15 * env->release) / env->sustain;
+    // With sustain 0 the note can still be released from mid-attack/decay;
+    // avoid dividing by zero and use the full 15 step scale.
+    duration = (uint16_t)(2 * 15 * env->release) / (env->sustain ? env->sustain : 15);
     break;
   default:
     break;

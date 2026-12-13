@@ -50,7 +50,7 @@ struct envelope {
   // The following are internal:
   uint8_t value;
   enum env_state state;
-  uint8_t counter;
+  uint16_t counter;
   uint8_t gate_prev;
 };
 
