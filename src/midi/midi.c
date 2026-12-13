@@ -86,6 +86,8 @@ void midi_channel_apply(struct midi_message* msg)
                         mod_pitchbend_input[i] = ((uint16_t)msg->data1) | ((uint16_t)msg->data2) << 7;
                     else if (i == 3)
                         mod_pitchbend_input[i] = msg->data2 >> 3;
+                    else
+                        mod_pitchbend_input[i] = ((uint16_t)msg->data1) | ((uint16_t)msg->data2) << 7;
                 }
             }
             break;

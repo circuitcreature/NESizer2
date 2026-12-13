@@ -143,6 +143,11 @@ const struct midi_command noise_cc[] PROGMEM = {
 
 const struct midi_command dmc_cc[] PROGMEM = {
     {14, DMC_SAMPLE_LOOP},
+    {15, DMC_PITCH_MODE},      // 0-63: one sample per key, 64-127: pitched instrument
+    {16, DMC_PITCHED_SAMPLE},  // Sample used in pitched mode (0-99)
+    {82, DMC_PITCHBEND},       // Bend wheel intensity in semitones
+    {85, DMC_FINE},            // Micro tuning, -50 to +50 cents
+    {94, DMC_TRANSPOSE},       // Transpose, -24 to +24 semitones
     {123, DMC_ENABLED},
 };
 
@@ -260,10 +265,7 @@ uint8_t get_target_value(struct parameter parameter, int8_t cc_value)
     // TODO
     switch (parameter.type) {
         case BOOL:
-            if (cc_value < 0x40) {
-                target_value = 0;
-            }
-            target_value = 1;
+            target_value = (cc_value < 0x40) ? 0 : 1;
             // max = 1;  // Might need to be 2
             // Set range (on/off):(0-63/64-127) for BOOL
             // total_range = 2;

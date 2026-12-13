@@ -45,7 +45,7 @@ int8_t mod_pitchbend[3];
 int8_t mod_octave[3];
 
 /* Input from MIDI  */
-uint16_t mod_pitchbend_input[4] = {0x2000, 0x2000, 0x2000, 0x2000};
+uint16_t mod_pitchbend_input[5] = {0x2000, 0x2000, 0x2000, 0x2000, 0x2000};
 uint8_t noise_period;
 
 static int16_t dc_temp[3];
@@ -141,6 +141,77 @@ static inline void apply_volmod(void)
         : env[2].value * (8 + ((int16_t)lfo[2].value * mod_lfo_vol[2])/256)/16;
 }
 
+/*
+  DMC pitch
+
+  Pitch offsets are handled in the same units as the other channels:
+  1/64 semitone (768 per octave). The offset is converted to a playback
+  rate step using a table of semitone ratios with linear interpolation
+  between semitones.
+*/
+
+#define UNITS_PER_SEMITONE 64
+#define UNITS_PER_OCTAVE (12 * UNITS_PER_SEMITONE)
+
+// 2^(i/12) in Q14
+static const uint16_t semitone_ratios[13] PROGMEM = {
+    16384, 17358, 18390, 19484, 20643, 21870, 23170,
+    24548, 26008, 27554, 29193, 30929, 32768
+};
+
+static uint16_t pitch_to_step(int16_t pitch)
+{
+    int8_t octave = 0;
+    while (pitch < 0) {
+        pitch += UNITS_PER_OCTAVE;
+        octave--;
+    }
+    while (pitch >= UNITS_PER_OCTAVE) {
+        pitch -= UNITS_PER_OCTAVE;
+        octave++;
+    }
+
+    uint8_t semitone = pitch / UNITS_PER_SEMITONE;
+    uint8_t frac = pitch % UNITS_PER_SEMITONE;
+    uint16_t lo = pgm_read_word_near(&semitone_ratios[semitone]);
+    uint16_t hi = pgm_read_word_near(&semitone_ratios[semitone + 1]);
+    uint32_t ratio = lo + (((uint32_t)(hi - lo) * frac) / UNITS_PER_SEMITONE);
+
+    // ratio is Q14 in [1.0, 2.0); convert to step format and apply octave
+    int8_t shift = (14 - DMC_STEP_BITS) - octave;
+    uint32_t step;
+    if (shift >= 16)
+        step = 0;
+    else if (shift >= 0)
+        step = ratio >> shift;
+    else if (shift > -8)
+        step = ratio << -shift;
+    else
+        step = DMC_STEP_MAX;
+
+    if (step > DMC_STEP_MAX)
+        return DMC_STEP_MAX;
+    if (step < DMC_STEP_MIN)
+        return DMC_STEP_MIN;
+    return step;
+}
+
+void mod_dmc_update(void)
+/*
+  Recalculates the DMC playback rate from the played note (pitched mode only),
+  transpose, fine tune and pitch bend.
+*/
+{
+    int16_t pitch = (int16_t)dmc.transpose * UNITS_PER_SEMITONE;
+    pitch += ((int16_t)dmc.fine * UNITS_PER_SEMITONE) / 100;
+    pitch += (int16_t)((mod_pitchbend_input[CHN_DMC] >> 7) - 0x40) * dmc.pitchbend_range;
+
+    if (dmc.pitch_mode == DMC_MODE_PITCHED)
+        pitch += ((int16_t)dmc.note - DMC_ROOT_NOTE) * UNITS_PER_SEMITONE;
+
+    dmc.step = pitch_to_step(pitch);
+}
+
 void mod_calculate(void)
 {
     static uint8_t chn = 0;
@@ -155,4 +226,5 @@ void mod_apply(void)
     if (++chn == 4) chn = 0;
 
     apply_volmod();
+    mod_dmc_update();
 }

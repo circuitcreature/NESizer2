@@ -108,7 +108,13 @@ const struct parameter parameters[] PROGMEM = {
     [LFO3_PERIOD] = {&lfo[2].period, INVRANGE, 0, 99, 01},
     [LFO3_WAVEFORM] = {(int8_t*)&lfo[2].waveform, RANGE, 1, 5, 1},
 
-    [SPLIT_POINT] = {(int8_t*)&assigner_split_point, NOTE, 24, 84, 48}
+    [SPLIT_POINT] = {(int8_t*)&assigner_split_point, NOTE, 24, 84, 48},
+
+    [DMC_PITCH_MODE] = {&dmc.pitch_mode, BOOL, 0, 1, DMC_MODE_KEYMAP},
+    [DMC_PITCHED_SAMPLE] = {&dmc.pitched_sample, RANGE, 0, 127, 0},  // CC value = sample index (0-99)
+    [DMC_TRANSPOSE] = {&dmc.transpose, RANGE, -24, 24, 0},
+    [DMC_FINE] = {&dmc.fine, RANGE, -50, 50, 0},
+    [DMC_PITCHBEND] = {&dmc.pitchbend_range, RANGE, 0, 24, 2}
 };
 
 struct parameter parameter_get(enum parameter_id parameter)

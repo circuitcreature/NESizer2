@@ -699,11 +699,14 @@ The errors that can occur are:
 The NESIZER is capable of receiving MIDI Control Change (CC) messages. Each track can independently respond to CC messages, adjusting its parameters according to the specified ranges under PROGRAM and PAGE 2 modes. These ranges are automatically scaled to the full CC range of 0-127. Additionally, toggle-based ranges are mapped to 'OFF' for values below 64 and 'ON' for values 64 or higher.
 
 
+{\footnotesize
 \begin{tabular}{l | l | l | l | l | l }
   CC/(*) & SQ 1 & SQ 2 & Tri & Noise & DMC\\ \hline
   \textbf{1} & Duty & Duty & & & \\
   \textbf{5/(65)} & Glide & Glide & Glide & & \\
   \textbf{14} &  &  &  & Loop & Loop \\
+  \textbf{15} &  &  &  &  & Mode \\
+  \textbf{16} &  &  &  &  & Sample \\
   \textbf{30} & LFO 1 & LFO 1 & LFO 1 & LFO 1 & \\
   \textbf{31} & LFO 2 & LFO 2 & LFO 2 & LFO 2 & \\
   \textbf{32} & LFO 3 & LFO 3 & LFO 3 & LFO 3 & \\
@@ -712,11 +715,12 @@ The NESIZER is capable of receiving MIDI Control Change (CC) messages. Each trac
   \textbf{75/(62)} & Decay & Decay &  & Decay & \\
   \textbf{77} & Vol mod (LFO 3) & Vol mod (LFO 3) &  & Vol mod (LFO 3) & \\
   \textbf{79/(63)} & Sustain & Sustain &  & Sustain &\\
-  \textbf{82} & Pitch Bend intensity & Pitch Bend intensity &  & Pitch Bend intensity & \\
-  \textbf{85} & Detune & Detune & Detune &  &\\
-  \textbf{95} & Octave Shift & Octave Shift & Octave Shift &  &\\
+  \textbf{82} & Pitch Bend intensity & Pitch Bend intensity &  & Pitch Bend intensity & Bend \\
+  \textbf{85} & Detune & Detune & Detune &  & Fine\\
+  \textbf{94} & Octave Shift & Octave Shift & Octave Shift &  & Transpose\\
   \textbf{123} & Enable & Enable & Enable & Enable & Enable\\
 \end{tabular}
+}
 
 * The number wrapped in '()' is the toggle message and will enable the parameter/disable the parameter.
 
@@ -803,6 +807,25 @@ In the NESIZER source repository, there is a helpful tool \verb+gensysex.c+ whic
 The following example creates a SysEx file for the file \verb+sample.raw+ created in the above example. It places the sample at index 2, meaning that the note D3 must be played to trigger this sample:
 
 \verb+gensysex sample 8bit 2 sample.raw sample.syx+
+
+\subsection{Pitched sample playback}
+
+The DMC channel has two sample modes, selected with CC 15 on the DMC channel's MIDI channel:
+
+\begin{itemize}
+\item \textbf{Key map} (CC 15 value 0-63, default): each key triggers its own sample. MIDI note 36 plays sample 0, note 37 plays sample 1, and so on.
+\item \textbf{Pitched} (CC 15 value 64-127): a single sample, selected with CC 16 (the CC value is the sample index, 0-99), is played chromatically across the keyboard. MIDI note 60 plays the sample at its original rate (16 kHz).
+\end{itemize}
+
+The following controls affect the playback pitch in both modes:
+
+\begin{itemize}
+\item \textbf{Pitch bend}: range set with CC 82, 0-24 semitones (default 2).
+\item \textbf{Transpose} (CC 94): -24 to +24 semitones, centered at CC value 64.
+\item \textbf{Fine tune} (CC 85): -50 to +50 cents, centered at CC value 64.
+\end{itemize}
+
+Playback can go up to two octaves above the original rate; higher pitches are clamped. These settings are not stored in patches, and are reset to their defaults by CC 121.
 
 \subsection{Uploading samples}
 The MIDI SysEx file containing the MIDI byte stream created in the previous step can now be played back on (or sent to) the MIDI adapter which the NESIZER is connected to. There are many different software options for doing this.

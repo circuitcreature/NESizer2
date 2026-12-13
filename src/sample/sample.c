@@ -28,7 +28,7 @@
 #include "io/memory.h"
 #include <stdint.h>
 
-#define NUM_SAMPLES 100
+#define NUM_SAMPLES SAMPLE_COUNT
 
 // 256b empty + 6400b patches + 16000b patterns
 #define INDEX_START 22656

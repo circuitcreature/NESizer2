@@ -33,6 +33,7 @@
 #define SAMPLE_TYPE_DPCM 1
 
 #define SAMPLE_MIDI_LOW_INDEX 36
+#define SAMPLE_COUNT 100
 
 struct sample {
   uint8_t type;

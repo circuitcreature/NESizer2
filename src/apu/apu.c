@@ -237,21 +237,40 @@ void dmc_setup(void)
     register_update(DMC_RAW, 0);
     register_update(DMC_START, 0);
     register_update(DMC_LEN, 0);
+
+    dmc.note = DMC_ROOT_NOTE;
+    dmc.step = DMC_STEP_UNITY;
+    dmc.pitchbend_range = 2;
 }
 
 void dmc_update_sample_raw(void)
+/*
+  Called once per task tick. The phase accumulator decides how many sample
+  bytes to advance this tick: none (repeat the previous value) when playing
+  slower than the native rate, or several (skipping bytes) when playing faster.
+*/
 {
-    dmc.data = sample_read_byte(&dmc.sample);
+    dmc.phase += dmc.step;
+    uint8_t advance = dmc.phase >> DMC_STEP_BITS;
+    dmc.phase &= DMC_STEP_UNITY - 1;
 
-    io_register_write(DMC_RAW, dmc.data);
+    if (advance == 0)
+        return;
 
-    if (dmc.sample.bytes_done == dmc.sample.size) {
-        sample_reset(&dmc.sample);
+    while (advance--) {
+        dmc.data = sample_read_byte(&dmc.sample);
 
-        if (!dmc.sample_loop)
-            dmc.sample_enabled = 0;
+        if (dmc.sample.bytes_done >= dmc.sample.size) {
+            sample_reset(&dmc.sample);
+
+            if (!dmc.sample_loop) {
+                dmc.sample_enabled = 0;
+                break;
+            }
+        }
     }
 
+    io_register_write(DMC_RAW, dmc.data);
 }
 
 void dmc_update_sample(void)

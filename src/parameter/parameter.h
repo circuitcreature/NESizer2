@@ -113,7 +113,15 @@ enum parameter_id {
     LFO3_PERIOD,
     LFO3_WAVEFORM,
 
-    SPLIT_POINT
+    SPLIT_POINT,
+
+    /* Parameters below are not stored in patches (patch memory is full);
+       they are only adjustable via MIDI CC. */
+    DMC_PITCH_MODE,
+    DMC_PITCHED_SAMPLE,
+    DMC_TRANSPOSE,
+    DMC_FINE,
+    DMC_PITCHBEND
 };
 
 struct parameter parameter_get(enum parameter_id parameter);

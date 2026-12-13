@@ -66,11 +66,36 @@ struct noise {
     union noise_hi* hi;
 };
 
+/* DMC sample playback modes (set by MIDI CC) */
+#define DMC_MODE_KEYMAP 0     // Each key triggers its own sample (note 36 = sample 0)
+#define DMC_MODE_PITCHED 1    // One sample played chromatically across the keyboard
+
+// MIDI note at which a pitched sample plays back at its native rate
+#define DMC_ROOT_NOTE 60
+
+/* Playback rate is a 4.12 fixed point step: DMC_STEP_UNITY = native rate */
+#define DMC_STEP_BITS 12
+#define DMC_STEP_UNITY (1 << DMC_STEP_BITS)
+// Upper limit for playback speed (each multiple costs one extra SRAM read per tick)
+#define DMC_STEP_MAX (4 * DMC_STEP_UNITY)
+#define DMC_STEP_MIN 64
+
 struct dmc {
     int8_t sample_loop;       // BOOL: Wether or not sample is automatically looped
     uint8_t sample_number;
     uint8_t sample_enabled : 1;
     uint8_t data : 7;
+
+    /* Pitch control (CC adjustable, not stored in patches) */
+    int8_t pitch_mode;        // DMC_MODE_KEYMAP or DMC_MODE_PITCHED
+    int8_t pitched_sample;    // Sample index used in pitched mode
+    int8_t transpose;         // Semitones
+    int8_t fine;              // Cents
+    int8_t pitchbend_range;   // Semitones
+
+    uint8_t note;             // MIDI note currently playing
+    uint16_t step;            // Playback rate (see DMC_STEP_BITS)
+    uint16_t phase;           // Playback position fraction
 
     struct sample sample;
 };

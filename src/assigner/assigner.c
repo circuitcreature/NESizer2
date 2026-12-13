@@ -285,13 +285,27 @@ void play_note(uint8_t channel, uint8_t midi_note)
         noise_period = note - 24;
         break;
 
-    case CHN_DMC:
-        if (sample_occupied(midi_note - SAMPLE_MIDI_LOW_INDEX)) {
-            sample_load(&dmc.sample, midi_note - SAMPLE_MIDI_LOW_INDEX);
+    case CHN_DMC: {
+        uint8_t index;
+        if (dmc.pitch_mode == DMC_MODE_PITCHED) {
+            index = dmc.pitched_sample;
+        } else {
+            if (midi_note < SAMPLE_MIDI_LOW_INDEX)
+                break;
+            index = midi_note - SAMPLE_MIDI_LOW_INDEX;
+        }
+
+        if (index < SAMPLE_COUNT && sample_occupied(index)) {
+            dmc.sample_enabled = 0;
+            sample_load(&dmc.sample, index);
+            dmc.note = midi_note;
+            dmc.phase = 0;
+            mod_dmc_update();
             if (dmc.sample.size != 0)
                 dmc.sample_enabled = 1;
-            break;
         }
+        break;
+    }
     }
 }
 
