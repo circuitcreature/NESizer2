@@ -102,9 +102,8 @@ int main()
     sequencer_setup();
     ui_sequencer_setup();
     ui_programmer_setup();
-
-    // The task manager takes over from here
-    task_manager();
-
     midi_init();
+
+    // The task manager takes over from here (never returns)
+    task_manager();
 }
