@@ -125,3 +125,4 @@ enum parameter_id {
 };
 
 struct parameter parameter_get(enum parameter_id parameter);
+int8_t* parameter_target(enum parameter_id parameter);

@@ -62,11 +62,11 @@ static inline uint8_t index_occupied(uint8_t index);
 
 void sample_clear_all(void)
 {
-    for (uint32_t i = 0; i < INDEX_ENTRY_SIZE * NUM_SAMPLES; i++) {
-        memory_write(INDEX_START + i, 0);
-    }
-    for (uint32_t i = 0; i < BLOCKTABLE_SIZE; i++) {
-        memory_write(BLOCKTABLE_START + i, 0);
+    // The index and block table are contiguous, so clear both in one pass
+    static struct memory_context ctx;
+    memory_set_address(&ctx, INDEX_START);
+    for (uint16_t i = 0; i < INDEX_SIZE + BLOCKTABLE_SIZE; i++) {
+        memory_write_sequential(&ctx, 0);
     }
 }
 

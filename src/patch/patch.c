@@ -35,34 +35,43 @@
 
 const uint16_t PATCH_MEMORY_END;
 
+/* Static (not on the stack): the memory layer keeps a pointer to the most
+   recently used context. */
+static struct memory_context ctx;
+
+static inline uint16_t patch_address(uint8_t num)
+{
+    return PATCH_START + PATCH_SIZE * num;
+}
+
 void patch_initialize(uint8_t num)
 /* Initializes patch memory by writing initial values to the patch memory */
 {
-    uint16_t address = PATCH_START + PATCH_SIZE * num;
+    memory_set_address(&ctx, patch_address(num));
 
     for (uint8_t i = 0; i < NUM_PARAMETERS; i++) {
         struct parameter data = parameter_get(i);
-        memory_write(address++, data.initial_value);
+        memory_write_sequential(&ctx, data.initial_value);
     }
 }
 
 void patch_save(uint8_t num)
 {
-    uint16_t address = PATCH_START + PATCH_SIZE * num;
+    memory_set_address(&ctx, patch_address(num));
 
     for (uint8_t i = 0; i < NUM_PARAMETERS; i++) {
-        struct parameter data = parameter_get(i);
-        memory_write(address++, *data.target);
+        int8_t *target = parameter_target(i);
+        memory_write_sequential(&ctx, *target);
     }
 }
 
 void patch_load(uint8_t num)
 {
-    uint16_t address = PATCH_START + PATCH_SIZE * num;
+    memory_set_address(&ctx, patch_address(num));
 
     for (uint8_t i = 0; i < NUM_PARAMETERS; i++) {
-        struct parameter data = parameter_get(i);
-        *data.target = memory_read(address++);
+        int8_t *target = parameter_target(i);
+        *target = memory_read_sequential(&ctx);
     }
 }
 

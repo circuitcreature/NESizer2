@@ -117,6 +117,11 @@ const struct parameter parameters[] PROGMEM = {
     [DMC_PITCHBEND] = {&dmc.pitchbend_range, RANGE, 0, 24, 2}
 };
 
+int8_t* parameter_target(enum parameter_id parameter)
+{
+    return pgm_read_ptr_near(&parameters[parameter].target);
+}
+
 struct parameter parameter_get(enum parameter_id parameter)
 {
     struct parameter p = {pgm_read_ptr_near(&parameters[parameter].target),
