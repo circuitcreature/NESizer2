@@ -44,6 +44,7 @@ struct sample {
   uint16_t current_position;
   uint32_t bytes_done;
   uint16_t first_block;
+  uint8_t index;
 
   struct memory_context mem_ctx;
 };

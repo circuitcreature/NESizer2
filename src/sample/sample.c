@@ -38,10 +38,15 @@
 
 #define BLOCKTABLE_START (INDEX_START + INDEX_SIZE)
 #define BLOCK_SIZE 1024
-#define BLOCKTABLE_SIZE 1024*2
-#define BLOCK_START BLOCKTABLE_START + BLOCKTABLE_SIZE
+#define BLOCKTABLE_SIZE (1024*2)
+#define BLOCK_START (BLOCKTABLE_START + BLOCKTABLE_SIZE)
 
-#define NUM_BLOCKS (MEMORY_SIZE - BLOCK_START) / BLOCK_SIZE
+/* Blocks that fit in SRAM (999). The allocation tree has 1024 leaves; the
+   rest would lie past the end of memory and wrap around onto the patch and
+   settings area, so they are never handed out. */
+#define NUM_BLOCKS ((MEMORY_SIZE - BLOCK_START) / BLOCK_SIZE)
+
+#define BLOCK_NONE 0xFFFF
 
 /* Internal functions */
 
@@ -92,7 +97,7 @@ uint8_t sample_read_byte(struct sample *sample)
 
     if (++sample->current_position == BLOCK_SIZE) {
         sample->current_position = 0;
-        sample->current_block = get_next_block(next_block_index(sample->current_block));
+        sample->current_block = next_block_index(get_next_block(sample->current_block));
     }
 
     sample->bytes_done++;
@@ -110,7 +115,7 @@ void sample_skip(struct sample *sample, uint16_t count)
     uint16_t pos = sample->current_position + count;
     while (pos >= BLOCK_SIZE) {
         pos -= BLOCK_SIZE;
-        sample->current_block = get_next_block(next_block_index(sample->current_block));
+        sample->current_block = next_block_index(get_next_block(sample->current_block));
     }
     sample->current_position = pos;
     sample->bytes_done += count;
@@ -124,24 +129,46 @@ void sample_new(struct sample *sample, uint8_t index)
     if (index_occupied(index))
         sample_delete(index);
 
+    sample->index = index;
     sample->first_block = allocate_block();
     sample_reset(sample);
+
+    // Out of sample memory: leave the index slot empty, writes are ignored
+    if (sample->first_block == BLOCK_NONE)
+        return;
 
     write_to_index(sample, index);
 }
 
 void sample_write_serial(struct sample *sample, uint8_t value)
+/*
+  Appends a byte to a sample created with sample_new. If sample memory runs
+  out, the sample is truncated to what was stored and further bytes are
+  ignored (bytes_done stops counting, so the caller sees a size mismatch).
+*/
 {
-    write_to_block(&sample->mem_ctx, sample->current_block, sample->current_position, value);
+    if (sample->current_block == BLOCK_NONE)
+        return;
 
-    sample->bytes_done++;
-
-    if (++sample->current_position == BLOCK_SIZE) {
-        sample->current_position = 0;
+    // Allocate the next block only when a byte actually needs it, so a
+    // sample that is an exact multiple of the block size doesn't waste one.
+    if (sample->current_position == BLOCK_SIZE) {
         uint16_t new_block = allocate_block();
+        if (new_block == BLOCK_NONE) {
+            struct sample truncated = *sample;
+            truncated.size = sample->bytes_done;
+            write_to_index(&truncated, sample->index);
+            sample->current_block = BLOCK_NONE;
+            return;
+        }
         link_blocks(sample->current_block, new_block);
         sample->current_block = new_block;
+        sample->current_position = 0;
     }
+
+    write_to_block(&sample->mem_ctx, sample->current_block, sample->current_position, value);
+    sample->current_position++;
+    sample->bytes_done++;
 }
 
 static uint16_t end_of_chain(uint16_t block_entry)
@@ -268,11 +295,16 @@ static inline uint16_t get_block_index(uint16_t logical_block_index, uint8_t lev
 }
 
 static uint16_t allocate_block(void)
+/* Returns the index of a newly allocated block, or BLOCK_NONE if full */
 {
     uint8_t path_cache[5];
-    uint16_t logical_block_index = 0;
-    uint8_t next_child = 0;
+    uint16_t logical_block_index;
+    uint8_t next_child;
     uint8_t block_entry_upper;
+
+retry:
+    logical_block_index = 0;
+    next_child = 0;
 
     for (uint8_t level = 0; level < 5; level++) {
         logical_block_index |= next_child;
@@ -282,6 +314,8 @@ static uint16_t allocate_block(void)
         block_entry_upper = memory_read(BLOCKTABLE_START + 2 * block_index + 1);
         uint8_t child_states = get_child_states(block_entry_upper);
         next_child = get_next_child(child_states);
+        if (next_child == 0xff)
+            return BLOCK_NONE;      // no free blocks left
         path_cache[level] = block_entry_upper;
     }
 
@@ -318,6 +352,12 @@ static uint16_t allocate_block(void)
         if (child_states != 0x0f)
             break;
     }
+
+    /* Blocks are allocated lowest first, so these are only reached when
+       memory is otherwise full. They stay marked as used (permanently
+       reserved, never linked into a sample) and we look for another. */
+    if (new_block_index >= NUM_BLOCKS)
+        goto retry;
 
     return new_block_index;
 }
