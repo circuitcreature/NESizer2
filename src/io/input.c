@@ -50,8 +50,9 @@ void input_refresh(void)
     bus_select(SWITCHCOL_ADDRESS);
     bus_dir_input();
     uint8_t switch_data = bus_read();
-    bus_dir_output();
+    // Disable the switch buffer before driving the bus again
     bus_deselect();
+    bus_dir_output();
     
     if (stage == 1) {	
 	// Expand the switch bits into individual bytes in the input array

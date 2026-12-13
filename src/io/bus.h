@@ -73,13 +73,15 @@
 #define bus_read()                                  \
     (PIND & DATA_PORTD_m) | (PINC & DATA_PORTC_m)
 
-// Configures the pins of PORTC and PORTD connected to the bus to be input pins.
+// Configures the pins of PORTC and PORTD connected to the bus to be input pins
+// (with pull-ups). This is called right after enabling a device that drives
+// the bus (SRAM, switch buffer), so stop driving first: clearing PORT before
+// DDR, as this used to do, drove the bus low against the device for several
+// cycles.
 #define bus_dir_input()	                        \
-    PORTD &= ~DATA_PORTD_m;                     \
     DDRD &= ~DATA_PORTD_m;                      \
-    PORTD |= DATA_PORTD_m;                      \
-    PORTC &= ~DATA_PORTC_m;                     \
     DDRC &= ~DATA_PORTC_m;                      \
+    PORTD |= DATA_PORTD_m;                      \
     PORTC |= DATA_PORTC_m
 
 // Configures the pins of PORTC and PORTD connected to the bus to be output pins

@@ -99,17 +99,28 @@ static inline void deselect(void)
 }
 
 static inline uint8_t read_data(void)
+/*
+  The SRAMs' OE pins are tied low, so a selected SRAM drives the data bus
+  whenever WE is high. The bus is shared with the address latches, so the
+  SRAM has to be deselected again before anything else is written.
+*/
 {
+  // Select the SRAM; it starts driving the bus when the high latch closes
   set_addrhigh(current_context->high);
-
   bus_deselect();
   bus_dir_input();
 
   uint8_t value = bus_read();
 
-  bus_dir_output();
-
-  deselect();
+  // Deassert both chip enables. Put the deselect pattern on the port while
+  // the pins are still inputs (only sets pull-ups), so that when we start
+  // driving and open the high latch, it never sees a value that selects
+  // both SRAMs (the old sequence drove all zeros through it first).
+  bus_write(0b11000);
+  DDRD |= DATA_PORTD_m;
+  DDRC |= DATA_PORTC_m;
+  bus_select(MEMORY_HIGH_ADDRESS);
+  bus_deselect();
 
   return value;
 }
