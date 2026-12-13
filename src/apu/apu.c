@@ -241,6 +241,63 @@ void dmc_setup(void)
     dmc.note = DMC_ROOT_NOTE;
     dmc.step = DMC_STEP_UNITY;
     dmc.pitchbend_range = 2;
+
+    // Start from a known output level
+    io_register_write(DMC_RAW, 0);
+    dmc.level = 0;
+}
+
+/*
+  DMC output level handling
+
+  The DMC output level ($4011) also attenuates the triangle and noise
+  channels in the 2A03's mixer, so it shouldn't be left wherever the last
+  sample happened to end. When idle, the level is ramped back to 0 (the
+  power-on level). Jumping straight between levels would click, so the
+  level is ramped: quickly up to the first sample value before playback
+  starts, and slowly back down after it stops.
+*/
+
+#define DMC_RAMP_IN_STEP 4     // Levels per tick: <= 2 ms before playback starts
+#define DMC_RAMP_OUT_STEP 1    // Levels per tick: <= 8 ms after playback stops
+
+static inline void dmc_set_level(uint8_t level)
+{
+    // Each register write stalls for a full 6502 sync with interrupts
+    // disabled, so skip it when the output level hasn't changed.
+    if (level != dmc.level) {
+        io_register_write(DMC_RAW, level);
+        dmc.level = level;
+    }
+}
+
+static uint8_t dmc_ramp_toward(uint8_t target, uint8_t step)
+/* Moves the output level one step toward target. Returns 1 when reached. */
+{
+    uint8_t level = dmc.level;
+    if (level < target)
+        level = (target - level > step) ? level + step : target;
+    else
+        level = (level - target > step) ? level - step : target;
+    dmc_set_level(level);
+    return level == target;
+}
+
+void dmc_start(uint8_t index)
+/* Starts playing the given sample (which must be occupied) */
+{
+    dmc.sample_enabled = 0;
+    sample_load(&dmc.sample, index);
+    if (dmc.sample.size == 0)
+        return;
+
+    // Peek at the first sample value to ramp toward it
+    dmc.ramp_target = sample_read_byte(&dmc.sample) & 0x7F;
+    sample_reset(&dmc.sample);
+    dmc.ramping_in = 1;
+
+    dmc.phase = 0;
+    dmc.sample_enabled = 1;
 }
 
 void dmc_update_sample_raw(void)
@@ -277,13 +334,7 @@ void dmc_update_sample_raw(void)
         }
     }
 
-    // Each register write stalls for a full 6502 sync with interrupts
-    // disabled, so skip it when the output level hasn't changed.
-    static uint8_t last_written;
-    if (dmc.data != last_written) {
-        io_register_write(DMC_RAW, dmc.data);
-        last_written = dmc.data;
-    }
+    dmc_set_level(dmc.data);
 }
 
 void dmc_update_sample(void)
@@ -365,8 +416,17 @@ void apu_update_handler(void)
 // Update handler for the DMC specifically
 void apu_dmc_update_handler(void)
 {
-    if (dmc.sample_enabled)
+    if (dmc.sample_enabled) {
+        if (dmc.ramping_in) {
+            if (dmc_ramp_toward(dmc.ramp_target, DMC_RAMP_IN_STEP))
+                dmc.ramping_in = 0;
+            return;
+        }
         dmc_update_sample();
+    }
+    else if (dmc.level != 0) {
+        dmc_ramp_toward(0, DMC_RAMP_OUT_STEP);
+    }
 }
 
 // Setup routine

@@ -296,13 +296,9 @@ void play_note(uint8_t channel, uint8_t midi_note)
         }
 
         if (index < SAMPLE_COUNT && sample_occupied(index)) {
-            dmc.sample_enabled = 0;
-            sample_load(&dmc.sample, index);
             dmc.note = midi_note;
-            dmc.phase = 0;
             mod_dmc_update();
-            if (dmc.sample.size != 0)
-                dmc.sample_enabled = 1;
+            dmc_start(index);
         }
         break;
     }

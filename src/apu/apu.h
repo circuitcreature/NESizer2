@@ -93,6 +93,10 @@ struct dmc {
     int8_t fine;              // Cents
     int8_t pitchbend_range;   // Semitones
 
+    uint8_t level;            // Current $4011 output level
+    uint8_t ramp_target;      // Level to reach before playback starts
+    uint8_t ramping_in;       // BOOL: ramping toward ramp_target
+
     uint8_t note;             // MIDI note currently playing
     uint16_t step;            // Playback rate (see DMC_STEP_BITS)
     uint16_t phase;           // Playback position fraction
@@ -116,6 +120,7 @@ void noise_update(void);
 void dmc_setup(void);
 void dmc_update(void);
 void dmc_update_sample(void);
+void dmc_start(uint8_t index);
 void apu_refresh_channel(uint8_t);
 void apu_refresh_all(void);
 void apu_update_channel(uint8_t);
