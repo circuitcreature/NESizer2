@@ -72,7 +72,12 @@ uint16_t get_period(uint8_t chn, uint16_t c)
       tri_scale = 1;
   }
     
-  val = (1.0f - 0.00087696f * tone.offset) * base_period - 1;
+  /* val = base_period * (1 - 0.00087696 * offset) - 1, in fixed point
+     (0.00087696 * 2^24 = 14713) to avoid pulling in soft-float.
+     Rounds the subtracted part up to match the old float truncation;
+     max product 3186 * 63 * 14713 fits in 32 bits. */
+  uint16_t delta = ((uint32_t)base_period * tone.offset * 14713UL + 0xFFFFFFUL) >> 24;
+  val = base_period - delta - 1;
 
   // Triangle channel timer value is exactly half of (T - 1).
   if (tri_scale) {
