@@ -226,7 +226,9 @@ int8_t midi_command_get_cc(uint8_t chn, uint8_t data1)
         mem_cc = pgm_read_byte_near(&m[i].cc);
         mem_cc_toggle = pgm_read_byte_near(&m[i].cc_toggle);
 
-        if (data1 == mem_cc || data1 == mem_cc_toggle) {
+        // cc_toggle is 0 for entries without a toggle CC; don't let CC 0
+        // (bank select) match those
+        if (data1 == mem_cc || (mem_cc_toggle != 0 && data1 == mem_cc_toggle)) {
             return i;
         }
     }
@@ -291,26 +293,9 @@ uint8_t get_target_value(struct parameter parameter, int8_t cc_value)
     return target_value;
 }
 
-void control_change(uint8_t midi_chn, uint8_t data1, uint8_t data2)
+static void apply_cc(uint8_t chn, uint8_t data1, uint8_t data2)
+/* Applies a CC to one sound channel's parameters (chn 5 = global table) */
 {
-    uint8_t chn = assigner_channel_get(midi_chn);
-
-    // Allow LFO updates on any channel
-    if (data1 > 49 && data1 < 56) {
-        chn = 5;
-    }
-
-    // This will be moved into the new objects
-    if (chn < 5 && data1 == 121 && data2 > 63) {
-        return midi_channels_cc_reset(chn);
-    }
-
-    // No sound channel listens on this MIDI channel (assigner_channel_get
-    // returns 0xFF); indexing the CC tables with it would read out of bounds.
-    if (chn > 5) {
-        return;
-    }
-
     int8_t cc_index = midi_command_get_cc(chn, data1);
     if (cc_index < 0) {
         return;
@@ -320,8 +305,11 @@ void control_change(uint8_t midi_chn, uint8_t data1, uint8_t data2)
     struct parameter parameter = parameter_get(command.parameter);
     uint8_t target_value = get_target_value(parameter, data2);
 
+    // Entries without a toggle CC have no stash (NULL pointers)
+    bool has_toggle = command.cc_toggle != 0 && command.stash_active;
+
     // Check for toggle state
-    if (data1 == command.cc_toggle) {
+    if (has_toggle && data1 == command.cc_toggle) {
         if (data2 > MIDI_MID_CC && *command.stash_active) {  // data1 > 63
             // Enable cc parameter
             *parameter.target = *command.stashed_state;
@@ -338,10 +326,34 @@ void control_change(uint8_t midi_chn, uint8_t data1, uint8_t data2)
         return;
     }
 
-    if (*command.stash_active) {
+    if (has_toggle && *command.stash_active) {
         *command.stashed_state  = target_value;
         return;
     }
 
     *parameter.target = target_value;
+}
+
+void control_change(uint8_t midi_chn, uint8_t data1, uint8_t data2)
+{
+    // LFO settings are global and accepted on any channel
+    if (data1 > 49 && data1 < 56) {
+        apply_cc(5, data1, data2);
+        return;
+    }
+
+    // Apply to every sound channel listening on this MIDI channel
+    for (uint8_t chn = 0; chn < 5; chn++) {
+        if (assigner_midi_channel_get(chn) != midi_chn)
+            continue;
+
+        if (data1 == 121) {
+            // Reset all controllers
+            if (data2 > 63)
+                midi_channels_cc_reset(chn);
+            continue;
+        }
+
+        apply_cc(chn, data1, data2);
+    }
 }
