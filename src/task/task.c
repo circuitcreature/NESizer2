@@ -79,8 +79,9 @@ void task_setup(void)
     // CTC operation
     TCCR0A = 0b10 << WGM00;
 
-    // Set period (
-    OCR0A = 156;
+    // Set period: 20 MHz / 8 / (155 + 1) = 16025.6 Hz. CTC counts
+    // OCR0A + 1 steps; 156 gave 15924 Hz, playing 16 kHz samples ~8 cents flat.
+    OCR0A = 155;
 
     // Enable compare match interrupt
     TIMSK0 = 1 << OCIE0A;
