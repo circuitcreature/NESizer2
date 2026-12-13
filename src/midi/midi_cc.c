@@ -305,9 +305,11 @@ void control_change(uint8_t midi_chn, uint8_t data1, uint8_t data2)
         return midi_channels_cc_reset(chn);
     }
 
-    // if (chn < 0) {
-    //     return;
-    // }
+    // No sound channel listens on this MIDI channel (assigner_channel_get
+    // returns 0xFF); indexing the CC tables with it would read out of bounds.
+    if (chn > 5) {
+        return;
+    }
 
     int8_t cc_index = midi_command_get_cc(chn, data1);
     if (cc_index < 0) {
